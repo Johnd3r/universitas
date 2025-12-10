@@ -10,15 +10,19 @@ import java.util.logging.Logger;
 public abstract class MySQLConnect {
 
     private Connection connection;
-    private static final String URL = "jdbc:mysql://localhost:3306/universitas";
-    private static final String USER = "root";
-    private static final String PASSWORD = "";
+    private static final String URL = "jdbc:mysql://universitas.cluster-cte0uc22s1ym.us-east-1.rds.amazonaws.com:3306/universitas";
+    private static final String USER = "admin";
+    private static final String PASSWORD = "johnder123";
 
     public void disconnect(){
-        try {
-            connection.close();
-        } catch (SQLException ex) {
-            Logger.getLogger(MySQLConnect.class.getName()).log(Level.SEVERE, null, ex);
+        if (connection != null) {
+            try {
+                connection.close();
+            } catch (SQLException ex) {
+                Logger.getLogger(MySQLConnect.class.getName()).log(Level.SEVERE, null, ex);
+            } finally {
+                connection = null;
+            }
         }
     }
 
@@ -53,5 +57,25 @@ public abstract class MySQLConnect {
 
         return sb.toString();
     }
-
+    /*public static void main(String[] args) {
+        MySQLConnect client = new MySQLConnect() {};
+        Connection conn = null;
+        try {
+            conn = client.connect();
+            if (conn != null && !conn.isClosed()) {
+                System.out.println("Conexión abierta correctamente.");
+                System.out.println("URL: " + conn.getMetaData().getURL());
+                System.out.println("Usuario: " + conn.getMetaData().getUserName());
+            } else {
+                System.out.println("La conexión es nula o está cerrada.");
+            }
+        } catch (Exception e) {
+            System.err.println("Error al conectar: " + e.getMessage());
+            e.printStackTrace();
+        } finally {
+            // asegura el cierre en el objeto MySQLConnect
+            client.disconnect();
+            System.out.println("Disconnect ejecutado.");
+        }
+    }*/
 }

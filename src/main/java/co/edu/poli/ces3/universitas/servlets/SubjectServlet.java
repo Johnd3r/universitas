@@ -56,15 +56,83 @@ public class SubjectServlet extends MyServlet {
         out.flush();
     }
 
-    protected JsonObject getParamsFromBody(HttpServletRequest request) throws IOException {
+    @Override
+    protected void doPut(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        resp.setContentType("application/json");
+        Gson gson = new Gson();
+        PrintWriter out = resp.getWriter();
+
+        JsonObject json = getParamsFromBody(req);
+        Subject updated = service.update(json);
+
+        if (updated == null) {
+            resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            out.print("{\"error\":\"Subject not found\"}");
+        } else {
+            out.print(gson.toJson(updated));
+        }
+
+        out.flush();
+    }
+
+    protected void doPatch(HttpServletRequest req, HttpServletResponse resp)
+            throws IOException {
+        resp.setContentType("application/json");
+        Gson gson = new Gson();
+        PrintWriter out = resp.getWriter();
+
+        JsonObject json = getParamsFromBody(req);
+        Subject patched = service.patch(json);
+
+        if (patched == null) {
+            resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            out.print("{\"error\":\"Subject not found\"}");
+        } else {
+            out.print(gson.toJson(patched));
+        }
+
+        out.flush();
+    }
+
+    @Override
+    protected void doDelete(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        resp.setContentType("application/json");
+        Gson gson = new Gson();
+        PrintWriter out = resp.getWriter();
+
+        String id = req.getParameter("id");
+
+        if (id == null) {
+            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            out.print("{\"error\": \"Missing id parameter\"}");
+            return;
+        }
+
+        Subject deleted = service.delete(id);
+
+        if (deleted == null) {
+            resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            out.print("{\"error\":\"Subject not found\"}");
+        } else {
+            out.print(gson.toJson(deleted));
+        }
+
+        out.flush();
+    }
+
+    protected JsonObject getParamsFromBody(HttpServletRequest request)
+            throws IOException {
         BufferedReader reader = request.getReader();
         StringBuilder sb = new StringBuilder();
         String line = reader.readLine();
+
         while (line != null) {
-            sb.append(line + "\n");
+            sb.append(line);
             line = reader.readLine();
         }
-        reader.close();
+
         return JsonParser.parseString(sb.toString()).getAsJsonObject();
     }
 }

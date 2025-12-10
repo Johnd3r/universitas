@@ -38,4 +38,42 @@ public class SubjectService {
         Subject subject = repository.create(jsonSubject);
         return subject;
     }
+    public Subject update(JsonObject jsonSubject){
+        //Se valida la existencia del Subject
+        Subject existing = repository.findById(jsonSubject.get("id").getAsString());
+
+        if (existing == null) return null;
+
+        existing.setName(jsonSubject.get("name").getAsString());
+        existing.setCode(jsonSubject.get("code").getAsString());
+        existing.setDescription(new StringBuilder(jsonSubject.get("description").getAsString()));
+
+        repository.update(existing);
+
+        return existing;
+    }
+
+    public Subject patch(JsonObject jsonSubject){
+        //Se valida la existencia del Subject
+        Subject existing = repository.findById(jsonSubject.get("id").getAsString());
+
+        if (existing == null) return null;
+
+        if (jsonSubject.has("name")) existing.setName(jsonSubject.get("name").getAsString());
+        if (jsonSubject.has("code")) existing.setCode(jsonSubject.get("code").getAsString());
+        if (jsonSubject.has("description"))
+            existing.setDescription(new StringBuilder(jsonSubject.get("description").getAsString()));
+
+        repository.update(existing);
+
+        return existing;
+    }
+
+    public Subject delete(String id){
+        Subject s = repository.findById(id);
+        if (s != null){
+            repository.delete(id);
+        }
+        return s;
+    }
 }
