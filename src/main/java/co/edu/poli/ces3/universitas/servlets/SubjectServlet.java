@@ -15,124 +15,129 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Vector;
 
 
 @WebServlet(name = "subjectServlet", value = "/subject")
 public class SubjectServlet extends MyServlet {
     private SubjectService service;
+    private Gson gson;
+
     @Override
     public void init() throws ServletException {
-        service = new SubjectService();
         super.init();
-    }
-
-    @Override
-    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        resp.setContentType("application/json");
-        Gson gson = new Gson();
-        PrintWriter out = resp.getWriter();
-
-        if (req.getParameter("idSubject") != null){
-            Subject s = service.findById(req.getParameter("idSubject"));
-            out.print(gson.toJson(s));
-        }else {
-            Vector subjects = service.find();
-            out.print(gson.toJson(subjects));
+        service = new SubjectService();
+        gson = new GsonBuilder().create();
+    }//FUNCION HASH
+    private String hash(String input) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] encoded = digest.digest(input.getBytes());
+            StringBuilder hex = new StringBuilder();
+            for (byte b : encoded) hex.append(String.format("%02x", b));
+            return hex.toString();
+        } catch (NoSuchAlgorithmException e) {
+            return "ERROR";
         }
-        out.flush();
     }
 
     @Override
-    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         resp.setContentType("application/json");
-        Gson gson = new Gson();
-        PrintWriter out = resp.getWriter();
-
-        Subject s = service.add(getParamsFromBody(req));
-
-        out.print(gson.toJson(s));
-
-        out.flush();
-    }
-
-    @Override
-    protected void doPut(HttpServletRequest req, HttpServletResponse resp)
-            throws ServletException, IOException {
-        resp.setContentType("application/json");
-        Gson gson = new Gson();
-        PrintWriter out = resp.getWriter();
-
-        JsonObject json = getParamsFromBody(req);
-        Subject updated = service.update(json);
-
-        if (updated == null) {
-            resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
-            out.print("{\"error\":\"Subject not found\"}");
-        } else {
-            out.print(gson.toJson(updated));
-        }
-
-        out.flush();
-    }
-
-    protected void doPatch(HttpServletRequest req, HttpServletResponse resp)
-            throws IOException {
-        resp.setContentType("application/json");
-        Gson gson = new Gson();
-        PrintWriter out = resp.getWriter();
-
-        JsonObject json = getParamsFromBody(req);
-        Subject patched = service.patch(json);
-
-        if (patched == null) {
-            resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
-            out.print("{\"error\":\"Subject not found\"}");
-        } else {
-            out.print(gson.toJson(patched));
-        }
-
-        out.flush();
-    }
-
-    @Override
-    protected void doDelete(HttpServletRequest req, HttpServletResponse resp)
-            throws ServletException, IOException {
-        resp.setContentType("application/json");
-        Gson gson = new Gson();
-        PrintWriter out = resp.getWriter();
 
         String id = req.getParameter("id");
 
         if (id == null) {
-            resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            out.print("{\"error\": \"Missing id parameter\"}");
+            // GET all
+            Vector<Subject> list = service.find();
+
+            JsonObject response = new JsonObject();
+            response.add("subjects", gson.toJsonTree(list));
+            response.addProperty("hash", hash("GET_ALL"));
+
+            resp.getWriter().write(response.toString());
+            return;
+        }
+    }
+
+@Override
+protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+    resp.setContentType("application/json");
+
+    JsonObject body = gson.fromJson(req.getReader(), JsonObject.class);
+    Subject s = service.add(body);
+
+    JsonObject response = gson.toJsonTree(s).getAsJsonObject();
+    response.addProperty("hash", hash("POST_" + s.getId()));
+
+    resp.getWriter().write(response.toString());
+}
+
+    // ============== PUT (update) ==============
+    @Override
+    protected void doPut(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        resp.setContentType("application/json");
+
+        JsonObject body = gson.fromJson(req.getReader(), JsonObject.class);
+        Subject updated = service.update(body);
+
+        if (updated == null) {
+            resp.setStatus(404);
+            resp.getWriter().write("{\"error\":\"Not found\"}");
+            return;
+        }
+
+        JsonObject response = gson.toJsonTree(updated).getAsJsonObject();
+        response.addProperty("hash", hash("PUT_" + updated.getId()));
+
+        resp.getWriter().write(response.toString());
+    }
+
+
+    // ============== PATCH (partial update) ==============
+    @Override
+    protected void doPatch(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        resp.setContentType("application/json");
+
+        JsonObject body = gson.fromJson(req.getReader(), JsonObject.class);
+        Subject updated = service.patch(body);
+
+        if (updated == null) {
+            resp.setStatus(404);
+            resp.getWriter().write("{\"error\":\"Not found\"}");
+            return;
+        }
+
+        JsonObject response = gson.toJsonTree(updated).getAsJsonObject();
+        response.addProperty("hash", hash("PATCH_" + updated.getId()));
+
+        resp.getWriter().write(response.toString());
+    }
+    // ============== DELETE ==============
+    @Override
+    protected void doDelete(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        resp.setContentType("application/json");
+
+        String id = req.getParameter("id");
+
+        if (id == null) {
+            resp.setStatus(400);
+            resp.getWriter().write("{\"error\":\"Missing id\"}");
             return;
         }
 
         Subject deleted = service.delete(id);
-
         if (deleted == null) {
-            resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
-            out.print("{\"error\":\"Subject not found\"}");
-        } else {
-            out.print(gson.toJson(deleted));
+            resp.setStatus(404);
+            resp.getWriter().write("{\"error\":\"Not found\"}");
+            return;
         }
 
-        out.flush();
-    }
+        JsonObject response = gson.toJsonTree(deleted).getAsJsonObject();
+        response.addProperty("hash", hash("DELETE_" + id));
 
-    protected JsonObject getParamsFromBody(HttpServletRequest request)
-            throws IOException {
-        BufferedReader reader = request.getReader();
-        StringBuilder sb = new StringBuilder();
-        String line = reader.readLine();
-
-        while (line != null) {
-            sb.append(line);
-            line = reader.readLine();
-        }
-
-        return JsonParser.parseString(sb.toString()).getAsJsonObject();
+        resp.getWriter().write(response.toString());
     }
 }
